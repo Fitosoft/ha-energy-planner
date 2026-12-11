@@ -16,7 +16,7 @@ export function plan(config, snapshot, demo = false) {
   fresh(snapshot.marketFetchedAt, now, 4, 'Preise');
   fresh(snapshot.solarFetchedAt, now, 24, 'PV-Prognose');
   number(snapshot.initialSoc, 'Hausbatterie-SOC', 0, 100);
-  const prices = resample(awattar(snapshot.market, config.tariff), snapshot.start, snapshot.end, 'Strompreis');
+  const prices = resample(awattar(snapshot.market, Object.hasOwn(snapshot, 'tariff') ? snapshot.tariff : config.tariff), snapshot.start, snapshot.end, 'Strompreis');
   const pv = resample(solcast(snapshot.solar), snapshot.start, snapshot.end, 'PV');
   if(config.pvStrategy!==undefined&&!['p50','price_risk'].includes(config.pvStrategy))throw Error('Unbekannte PV-Strategie');
   const pvCases=config.pvStrategy==='price_risk'?[['P10','pv_estimate10'],['P50','pv_estimate'],['P90','pv_estimate90']].map(([name,field])=>({name,values:resample(solcast(snapshot.solar,field),snapshot.start,snapshot.end,name)})):null;

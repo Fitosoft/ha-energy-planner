@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { awattar, solcast, resample, plugDefault, fresh } from '../src/inputs.mjs';
 import { midnight, nextDate, STEP } from '../src/time.mjs';
 import { simulate, makeSlots, recommend, validWindows } from '../src/model.mjs';
-import { getJson } from '../src/sources.mjs';
+import { getJson, readAwattarTariff } from '../src/sources.mjs';
 import { demo } from '../examples/demo.mjs';
 import { refreshProfiles } from '../src/profiles.mjs';
 
@@ -183,3 +183,17 @@ test('report distinguishes discharge blocking from actual battery charging', asy
 });
 
 test('long nighttime holds remain allowed, daylight holds after reserve are rejected',()=>{const a=Array.from({length:12},(_,i)=>slot(i*STEP,0,0));const w=[{start:0,end:12*STEP,targetSoc:10}];assert.equal(simulate(a,b,50,w).pvHoldViolation,false);a[10].pvKwh=.1;assert.equal(simulate(a,b,50,w).pvHoldViolation,true);});
+
+
+test('live tariff helpers reproduce reference prices, including zero and negative prices', async () => {
+  const tariff = await readAwattarTariff(async id => id.endsWith('multiplier')
+    ? {state:'1.2'} : {state:'9.66',attributes:{unit_of_measurement:'ct/kWh'}});
+  for (const [marketprice, expected] of [[100,.2166],[0,.0966],[-80.5,0],[-100,-.0234],[296.97,.452964]]) {
+    const [row] = awattar({data:[{start_timestamp:0,end_timestamp:STEP,marketprice,unit:'Eur/MWh'}]},tariff);
+    assert.ok(Math.abs(row.value-expected)<1e-12);
+  }
+  for (const value of ['', 'unknown', 'Infinity', '0x10', '-1', '101']) {
+    await assert.rejects(readAwattarTariff(async id => id.endsWith('multiplier')
+      ? {state:'1.2'} : {state:value,attributes:{unit_of_measurement:'ct/kWh'}}),/awattar_fixed_surcharge/);
+  }
+});

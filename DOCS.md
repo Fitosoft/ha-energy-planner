@@ -92,3 +92,5 @@ Die Zusatzenergie wird minutengenau auf die Viertelstunden verteilt und separat 
 Bei nachträglich erfassten Lasten ein bereits belastetes gelerntes Profil zuerst durch einen unbelasteten Stand ersetzen bzw. aus unbelasteten Daten neu erstellen. Der Ausschluss bereinigt keine bereits kontaminierten Rückfallwerte automatisch. Aktive Zusatzlasten enden nicht nach einer geratenen Dauer.
 
 Sungrow-Zielerreichung: [PV-Ladesperre und Fensterreserve](docs/sungrow-forced-charge.md).
+
+Für Live-Läufe sind die HA-Helfer input_number.awattar_market_multiplier und input_number.awattar_fixed_surcharge (ct/kWh brutto) erforderlich. Der Planer liest beide zu Laufbeginn und archiviert die verwendeten Werte in input.json und config.json. Historische Offline-Läufe verwenden ihre archivierten Tarifwerte.

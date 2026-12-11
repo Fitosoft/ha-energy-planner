@@ -8,11 +8,7 @@
    bestätigte Parameter eintragen. Die Beispielkonfiguration aktiviert `pvStrategy: "price_risk"`; dafür müssen P10/P50/P90 vollständig vorliegen.
 4. `.env.example` nach `local/secrets.env` kopieren und dort die Schlüssel eintragen.
    Datei nicht hochladen. Solcast-Ressource ebenfalls dort setzen.
-5. Preisformel anhand der HA-Template-Definition prüfen; erst danach
-   `tariff.confirmed` auf `true` setzen. Die vom Projektbesitzer anhand seiner Templates bestätigte Formel lautet:
-   `EUR/kWh = EUR/MWh / 1000 * 1.2 + 0.1196`.
-   Er reproduziert den Beispielwert 0.4991 EUR/kWh, ist aber kein Vertragsnachweis.
-   Monatliche Grundgebühren gehören nicht in variable Kosten. Die feste Einspeisevergütung wird bei jedem Live-Abruf über HA energy/get_prefs aus der Energie-Konfiguration gelesen. Sie ist keine eigene Preis-Entität. Mehrere Exportzähler erfordern eine eindeutige Auswahl über exportMeter; fehlende Werte brechen den Abruf ab.
+5. HA-Tarifhelfer einrichten. Faktor aus input_number.awattar_market_multiplier, Bruttoaufschlag in ct/kWh aus input_number.awattar_fixed_surcharge. Formel in EUR/kWh: Marktpreis / 1000 × Faktor + Aufschlag / 100. Historische Offline-Eingaben ohne Tarif im Snapshot benötigen ihre damalige config.json. Der feste Einspeisetarif bleibt separat in HA Energy.
 6. `node --env-file=local/secrets.env src/cli.mjs collect` speichert Eingaben.
 7. `node --env-file=local/secrets.env src/cli.mjs plan` liest aktuelle Eingaben
    und erzeugt einen gestalteten HTML-Bericht, Markdown und JSON mit Viertelstundenwerten.

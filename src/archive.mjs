@@ -29,7 +29,7 @@ export async function archiveRun(directory, snapshot, config, report, render, ve
   const folder = join(directory, 'runs', id);
   await mkdir(folder, { recursive: false });
   await atomicJson(join(folder, 'input.json'), snapshot);
-  await atomicJson(join(folder, 'config.json'), { ...config, exportEurPerKwh: report.exportTariff.eurPerKwh });
+  await atomicJson(join(folder, 'config.json'), { ...config, ...(Object.hasOwn(snapshot, 'tariff') ? { tariff: snapshot.tariff } : {}), exportEurPerKwh: report.exportTariff.eurPerKwh });
   await atomicJson(join(folder, 'plan.json'), report);
   await writeFile(join(folder, 'report.html'), render.html(report, config));
   await writeFile(join(folder, 'report.md'), render.markdown(report, config));

@@ -1,3 +1,8 @@
+# 0.5.2
+
+- Bezugstarif bei jedem Live-Lauf aus zwei HA-Helfern lesen, validieren und archivieren.
+- Historische Offline-Eingaben behalten ihre archivierten Tarife.
+
 # 0.5.1
 
 - Herstellerbestätigte Lade- und Entladesperre nach Zielerreichung modelliert.

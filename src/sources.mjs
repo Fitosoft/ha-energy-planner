@@ -11,6 +11,28 @@ export async function getJson(url, token, fetcher = fetch) {
   if (!response.ok) throw Error(`Datenabruf fehlgeschlagen (HTTP ${response.status})`);
   return response.json();
 }
+export async function readAwattarTariff(readState) {
+  const multiplier = 'input_number.awattar_market_multiplier';
+  const surcharge = 'input_number.awattar_fixed_surcharge';
+  const readNumber = async (id, min, max) => {
+    let entity;
+    try { entity = await readState(id); }
+    catch (error) { throw Error('Tarifhelfer '+id+' konnte nicht gelesen werden', { cause: error }); }
+    const value = entity?.state;
+    if (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) {
+      throw Error('Tarifhelfer '+id+' liefert keinen gültigen Zahlenwert');
+    }
+    if (id === surcharge && entity.attributes?.unit_of_measurement !== 'ct/kWh') {
+      throw Error('Tarifhelfer '+id+' benötigt die Einheit ct/kWh');
+    }
+    return number(Number(value), id, min, max);
+  };
+  const [marketMultiplier, fixedSurcharge] = await Promise.all([
+    readNumber(multiplier, .001, 5), readNumber(surcharge, 0, 100)
+  ]);
+  return { confirmed: true, marketMultiplier, fixedEurPerKwh: fixedSurcharge / 100 };
+}
+
 export async function collect(config, now = Date.now()) {
   const start = Math.ceil(now / STEP) * STEP;
   const targetDate = nextDate(localParts(now, config.timeZone).date);
@@ -20,6 +42,7 @@ export async function collect(config, now = Date.now()) {
   const base = new URL(haUrl);
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) throw Error('Ungültige HA_URL');
   const state = id => getJson(apiUrl(base, `states/${encodeURIComponent(id)}`), haToken);
+  const tariff = await readAwattarTariff(state);
   const exportTariff = exportTariffFromPreferences(await energyPreferences(base, haToken), config.exportMeter ?? null);
   const ids = config.entities;
   const [soc, zoeSoc, plug, plugText, activity, market] = await Promise.all([
@@ -39,7 +62,7 @@ export async function collect(config, now = Date.now()) {
   marketUrl.searchParams.set('start', String(Math.floor(start / 3_600_000) * 3_600_000)); marketUrl.searchParams.set('end', String(end));
   const marketData = await getJson(marketUrl);
   // Validate formula now, before consuming a Solcast request.
-  awattar(marketData, config.tariff);
+  awattar(marketData, tariff);
   const cacheDir = config.cacheDirectory ?? 'local/cache';
   await mkdir(cacheDir, { recursive: true });
   const site = process.env.SOLCAST_RESOURCE_ID;
@@ -72,7 +95,7 @@ export async function collect(config, now = Date.now()) {
   return { generatedAt: new Date(now).toISOString(), start, end, targetDate, initialSoc,
     zoeSoc: zoeFresh && Number.isFinite(parsedZoe) ? parsedZoe : null, defaultZoe, warnings,
     marketFetchedAt: new Date(now).toISOString(), solarFetchedAt: solar.fetchedAt,
-    market: marketData, solar: solar.data, forecastSolar, exportTariff,
+    market: marketData, solar: solar.data, forecastSolar, exportTariff, tariff,
     sourceState: { marketLastUpdated: market.last_updated, marketRange: market.attributes?.data?.map(r => [r.start_timestamp, r.end_timestamp]),
       batteryUpdated: soc.last_updated, batteryReported:soc.last_reported, batteryTimestampSource:'HA live template', haNow:soc.server_now,
       zoeActivity: activity.state, plug: plug.state, plugText: plugText.state } };
