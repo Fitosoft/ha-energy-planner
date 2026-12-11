@@ -46,14 +46,22 @@ export async function collect(config, now = Date.now()) {
   const exportTariff = exportTariffFromPreferences(await energyPreferences(base, haToken), config.exportMeter ?? null);
   const ids = config.entities;
   const [soc, zoeSoc, plug, plugText, activity, market] = await Promise.all([
-    reportedState(ids.batterySoc), state(ids.zoeSoc), state(ids.zoePlug), state(ids.zoePlugText), state(ids.zoeActivity), state(ids.market)
+    reportedState(ids.batterySoc), reportedState(ids.zoeSoc).catch(() => null), state(ids.zoePlug), state(ids.zoePlugText), state(ids.zoeActivity), state(ids.market)
   ]);
   const initialSoc = batterySoc(soc, now);
   let zoeFresh = true;
   try { fresh(activity.state, now, 24, 'Zoe-Aktivität'); } catch { zoeFresh = false; }
   const warnings = [];
   if (!zoeFresh) warnings.push('Zoe-Meldung älter als 24 Stunden oder unbekannt; kein automatischer Ansteck-Default.');
-  const parsedZoe = ['unknown', 'unavailable', ''].includes(zoeSoc.state) ? null : Number(zoeSoc.state);
+  const zoeSocReported = zoeSoc?.last_reported ?? zoeSoc?.last_updated;
+  let parsedZoe = null;
+  try {
+    if (!zoeSoc?.state?.trim() || typeof zoeSocReported !== 'string' || !/(Z|[+-]\d{2}:\d{2})$/i.test(zoeSocReported)) throw Error('SoC oder Zeitstempel fehlt');
+    fresh(zoeSocReported, now, 24, 'Zoe-SOC');
+    parsedZoe = number(Number(zoeSoc.state), 'Zoe-SOC', 0, 100);
+  } catch {
+    warnings.push('Zoe-SOC fehlt, ist ungültig oder wurde in HA nicht frisch gemeldet; Varianten mit Zoe entfallen.');
+  }
   const defaultZoe = zoeFresh ? plugDefault(plug.state, plugText.state) : null;
   if (defaultZoe === null) warnings.push('Ansteckzustand unbekannt, veraltet oder widersprüchlich: beide Varianten ohne Vorwahl.');
   // Explicit boundaries avoid the rolling-24-hour endpoint truncating tomorrow evening.
@@ -93,12 +101,12 @@ export async function collect(config, now = Date.now()) {
     catch { warnings.push('Forecast.Solar konnte für das parallele Logging nicht gelesen werden.'); }
   } else warnings.push('Forecast.Solar-Logging vorbereitet; noch keine Entität eingerichtet/zugeordnet.');
   return { generatedAt: new Date(now).toISOString(), start, end, targetDate, initialSoc,
-    zoeSoc: zoeFresh && Number.isFinite(parsedZoe) ? parsedZoe : null, defaultZoe, warnings,
+    zoeSoc: parsedZoe, defaultZoe, warnings,
     marketFetchedAt: new Date(now).toISOString(), solarFetchedAt: solar.fetchedAt,
     market: marketData, solar: solar.data, forecastSolar, exportTariff, tariff,
     sourceState: { marketLastUpdated: market.last_updated, marketRange: market.attributes?.data?.map(r => [r.start_timestamp, r.end_timestamp]),
       batteryUpdated: soc.last_updated, batteryReported:soc.last_reported, batteryTimestampSource:'HA live template', haNow:soc.server_now,
-      zoeActivity: activity.state, plug: plug.state, plugText: plugText.state } };
+      zoeSocReported, zoeActivity: activity.state, plug: plug.state, plugText: plugText.state } };
 }
 export function batterySoc(soc, now) {
   if (typeof soc?.state !== 'string' || !soc.state.trim()) throw Error('Hausbatterie-SOC fehlt');

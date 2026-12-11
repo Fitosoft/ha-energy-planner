@@ -114,10 +114,11 @@ test('complete service run archives four variants, publishes success and notifie
     const u=new URL(url);let data;
     if(u.hostname==='api.awattar.at')data={data:Array.from({length:72},(_,i)=>({start_timestamp:hour+i*3600000,end_timestamp:hour+(i+1)*3600000,marketprice:100,unit:'Eur/MWh'}))};
     else if(u.hostname==='api.solcast.com.au')data={forecasts:Array.from({length:144},(_,i)=>({period_end:new Date(hour+(i+1)*1800000).toISOString(),period:'PT30M',pv_estimate:0}))};
+    else if(u.pathname==='/api/template'&&JSON.parse(options.body).template.includes(config.entities.zoeSoc))data={state:'84',last_reported:new Date().toISOString()};
     else if(u.pathname==='/api/template')data={entity_id:config.entities.batterySoc,state:'0',attributes:{},last_updated:new Date(Date.now()-5*3600000).toISOString(),last_reported:reportedAt??new Date().toISOString(),server_now:new Date().toISOString()};
     else if(u.pathname.startsWith('/api/states/')){
       const id=decodeURIComponent(u.pathname.split('/').at(-1));
-      data={entity_id:id,state:id==='sensor.fs_tomorrow'?'41.411':id===config.entities.batterySoc?'50':id===config.entities.zoeSoc?'84':id===config.entities.zoeActivity?new Date().toISOString():id===config.entities.zoePlug?'off':'unplugged',last_updated:new Date().toISOString(),attributes:id==='sensor.fs_tomorrow'?{unit_of_measurement:'kWh'}:{}};
+      data={entity_id:id,state:id==='sensor.fs_tomorrow'?'41.411':id===config.entities.batterySoc?'50':id===config.entities.zoeSoc?'84':id===config.entities.zoeActivity?new Date(Date.now()-48*3600000).toISOString():id===config.entities.zoePlug?'off':'unplugged',last_updated:new Date().toISOString(),attributes:id==='sensor.fs_tomorrow'?{unit_of_measurement:'kWh'}:{}};
       if(id==='input_number.awattar_market_multiplier')data.state='1.2';
       if(id==='input_number.awattar_fixed_surcharge'){data.state=surcharge;data.attributes.unit_of_measurement='ct/kWh';}
     }else if(u.pathname==='/api/services/forecast_solar/get_forecast'){

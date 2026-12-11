@@ -1,3 +1,7 @@
+# 0.5.3
+
+- Zoe-Varianten verwenden die Frische der SoC-Entität. Die Stecker-Vorwahl prüft weiterhin die Renault-Aktivitätszeit.
+
 # 0.5.2
 
 - Bezugstarif bei jedem Live-Lauf aus zwei HA-Helfern lesen, validieren und archivieren.
