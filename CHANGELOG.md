@@ -1,3 +1,8 @@
+# 0.5.4
+
+- Monatliche SUNNY-Einspeisevergütung und Monitorstatus aus HA lesen und archivieren.
+- Wirtschaftliche Planung bei fehlender Monatsabdeckung abbrechen. Bestätigten Monatswert bei Warnstatus weiterverwenden.
+
 # 0.5.3
 
 - Zoe-Varianten verwenden die Frische der SoC-Entität. Die Stecker-Vorwahl prüft weiterhin die Renault-Aktivitätszeit.

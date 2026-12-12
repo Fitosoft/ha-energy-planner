@@ -1,13 +1,13 @@
 # Home Assistant Energy Planner
 
-Lokaler Empfehlungsplaner für PV, Hausbatterie und Elektroauto. **Version 0.5.3** läuft als Home-Assistant-App oder über die Kommandozeile. Node.js >=22, ausschließlich Standardbibliothek. Der Planer schaltet keine Geräte und setzt keine Wechselrichter-Timer; die Umsetzung bleibt manuell.
+Lokaler Empfehlungsplaner für PV, Hausbatterie und Elektroauto. **Version 0.5.4** läuft als Home-Assistant-App oder über die Kommandozeile. Node.js >=22, ausschließlich Standardbibliothek. Der Planer schaltet keine Geräte und setzt keine Wechselrichter-Timer; die Umsetzung bleibt manuell.
 
 ## Funktionsumfang
 
 - Tägliche Planung ab 20:00 Europe/Vienna bis Ende des Folgetags, mit Stundenprofil für den Hausverbrauch und einer Viertelstundenrechnung der Energieflüsse.
 - Vier Verbrauchsvarianten: Zoe ja/nein und zwei zusätzliche Waschladungen ja/nein. Zoe, Wäsche und Legionellenprogramm werden zeitlich getrennt berücksichtigt.
 - Höchstens zwei Batterie-Zeit-/SOC-Fenster insgesamt pro Planlauf; kein einzelnes Fenster überschreitet Mitternacht.
-- Bezugspreise aus aWATTar samt konfigurierten Aufschlägen und Einspeisetarif aus HA Energy.
+- Bezugspreise aus aWATTar samt konfigurierten Aufschlägen und monatlicher SUNNY-Einspeisetarif aus HA.
 - Wirtschaftlicher PV-Risikovergleich mit Solcast P10/P50/P90 bei `pvStrategy: "price_risk"` (in der Beispielkonfiguration aktiviert). Unter den drei heuristischen Vorschlägen mit variierten Zielwerten, Weglassen einzelner Fenster und keiner Zwangsladung wird die größte vermeidbare Kostenabweichung minimiert. P50 bleibt Referenz für zentrale Diagramme und Salden; eine Absicherung kann bei P50 mehr kosten. Ohne diese Einstellung bzw. mit `"p50"` bleibt die P50-Suche verfügbar.
 - Forecast.Solar optional als getrennte Vergleichsquelle aus dem vorhandenen HA-Cache.
 - HTML-/Markdown-Berichte mit Ziel-SOC und erwartetem SOC am Fensterende. Während eines Zwangsladefensters bleibt die Batterieentladung im Modell gesperrt, auch wenn der vorhandene SOC schon über dem Ziel liegt.

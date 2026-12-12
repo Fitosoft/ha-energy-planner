@@ -8,7 +8,7 @@
    bestätigte Parameter eintragen. Die Beispielkonfiguration aktiviert `pvStrategy: "price_risk"`; dafür müssen P10/P50/P90 vollständig vorliegen.
 4. `.env.example` nach `local/secrets.env` kopieren und dort die Schlüssel eintragen.
    Datei nicht hochladen. Solcast-Ressource ebenfalls dort setzen.
-5. HA-Tarifhelfer einrichten. Faktor aus input_number.awattar_market_multiplier, Bruttoaufschlag in ct/kWh aus input_number.awattar_fixed_surcharge. Formel in EUR/kWh: Marktpreis / 1000 × Faktor + Aufschlag / 100. Historische Offline-Eingaben ohne Tarif im Snapshot benötigen ihre damalige config.json. Der feste Einspeisetarif bleibt separat in HA Energy.
+5. HA-Tarifhelfer einrichten. Faktor aus input_number.awattar_market_multiplier, Bruttoaufschlag in ct/kWh aus input_number.awattar_fixed_surcharge. Formel in EUR/kWh: Marktpreis / 1000 × Faktor + Aufschlag / 100. Historische Offline-Eingaben ohne Tarif im Snapshot benötigen ihre damalige config.json. Den gültigen SUNNY-Monatspreis in EUR/kWh liefert sensor.awattar_sunny_feed_in_price in HA.
 6. `node --env-file=local/secrets.env src/cli.mjs collect` speichert Eingaben.
 7. `node --env-file=local/secrets.env src/cli.mjs plan` liest aktuelle Eingaben
    und erzeugt einen gestalteten HTML-Bericht, Markdown und JSON mit Viertelstundenwerten.

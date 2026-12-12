@@ -93,7 +93,8 @@ test('web UI requires CSRF, exposes no secrets and serves only allowlisted archi
     assert.equal((await fetch(base+'health')).status,200);
   }finally{await service.close();}
 });
-test('complete service run archives four variants, publishes success and notifies after saving',async()=>{
+test('complete service run archives four variants, publishes success and notifies after saving',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-12T18:00:00Z')});
   const dir=await testDirectory('e2e-');const{config}=demo();
   config.entities=JSON.parse(await readFile('config.example.json','utf8')).entities;
   config.forecastSolar={configEntry:'test-entry',dailyEntity:'sensor.fs_tomorrow'};
@@ -119,6 +120,8 @@ test('complete service run archives four variants, publishes success and notifie
     else if(u.pathname.startsWith('/api/states/')){
       const id=decodeURIComponent(u.pathname.split('/').at(-1));
       data={entity_id:id,state:id==='sensor.fs_tomorrow'?'41.411':id===config.entities.batterySoc?'50':id===config.entities.zoeSoc?'84':id===config.entities.zoeActivity?new Date(Date.now()-48*3600000).toISOString():id===config.entities.zoePlug?'off':'unplugged',last_updated:new Date().toISOString(),attributes:id==='sensor.fs_tomorrow'?{unit_of_measurement:'kWh'}:{}};
+      if(id==='sensor.awattar_sunny_feed_in_price'){data.state='0.23781';data.attributes={unit_of_measurement:'EUR/kWh',valid_month:new Date(now+3600000).toISOString().slice(0,7),last_successful_update:new Date(now).toISOString()};}
+      if(id==='binary_sensor.awattar_sunny_update_problem'){data.state='on';data.attributes.last_attempt_result='error';}
       if(id==='input_number.awattar_market_multiplier')data.state='1.2';
       if(id==='input_number.awattar_fixed_surcharge'){data.state=surcharge;data.attributes.unit_of_measurement='ct/kWh';}
     }else if(u.pathname==='/api/services/forecast_solar/get_forecast'){
@@ -134,20 +137,23 @@ test('complete service run archives four variants, publishes success and notifie
     const id=await service.run(true);
     const report=await json(join(dir,'runs',id,'plan.json'));assert.equal(report.scenarios.length,4);assert.ok(report.scenarios.every(s=>s.plan));
     assert.equal(report.pvComparison.sources.at(-1).kwh,41.411);
+    assert.equal(report.exportTariff.eurPerKwh,.23781);assert.match(report.warnings.join(' '),/SUNNY-Monitor/);
+    assert.deepEqual((await json(join(dir,'runs',id,'config.json'))).exportTariff,report.exportTariff);
+    assert.deepEqual((await json(join(dir,'runs',id,'input.json'))).exportTariff,report.exportTariff);
     assert.ok(Math.abs(report.scenarios[0].plan.trace[0].price-.2166)<1e-12);
     assert.equal((await json(join(dir,'runs',id,'config.json'))).tariff.fixedEurPerKwh,.0966);
     assert.equal((await json(join(dir,'runs',id,'input.json'))).tariff.marketMultiplier,1.2);
     const state=await json(join(dir,'state.json'));assert.equal(state.status,'success');assert.equal(state.notification.mobile,'sent');assert.equal(calls.length,2);
     assert.ok(!(await readFile(join(dir,'runs',id,'input.json'),'utf8')).includes('test-key'));
     const originalReport=await readFile(join(dir,'runs',id,'report.html'),'utf8');
-    surcharge='unavailable';await assert.rejects(service.run(true,false),/Planung fehlgeschlagen/);
+    t.mock.timers.tick(1000);surcharge='unavailable';await assert.rejects(service.run(true,false),/Planung fehlgeschlagen/);
     assert.match((await json(join(dir,'state.json'))).failureReason,/awattar_fixed_surcharge/);
     surcharge='10.66';
-    reportedAt=new Date(Date.now()-2*3600000).toISOString();
+    t.mock.timers.tick(1000);reportedAt=new Date(Date.now()-2*3600000).toISOString();
     await assert.rejects(service.run(true,false),/Planung fehlgeschlagen/);
     const failed=await json(join(dir,'state.json'));assert.equal(failed.latest,id);assert.equal(failed.lastSuccess,state.lastSuccess);assert.notEqual(failed.lastAttempt,state.lastAttempt);assert.equal(calls.length,2);
     assert.equal(await readFile(join(dir,'runs',id,'report.html'),'utf8'),originalReport);
-    reportedAt=null;const retry=await service.run(true,false);assert.notEqual(retry,id);assert.equal((await json(join(dir,'runs',retry,'config.json'))).tariff.fixedEurPerKwh,.1066);assert.equal(calls.length,2);assert.equal((await json(join(dir,'state.json'))).notification.status,'suppressed');
+    t.mock.timers.tick(1000);reportedAt=null;const retry=await service.run(true,false);assert.notEqual(retry,id);assert.equal((await json(join(dir,'runs',retry,'config.json'))).tariff.fixedEurPerKwh,.1066);assert.equal(calls.length,2);assert.equal((await json(join(dir,'state.json'))).notification.status,'suppressed');
   }finally{
     if(service)await service.close();globalThis.fetch=originalFetch;globalThis.WebSocket=originalWS;
     for(const[k,v]of Object.entries(originalEnv))if(v===undefined)delete process.env[k];else process.env[k]=v;

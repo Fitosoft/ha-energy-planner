@@ -16,7 +16,7 @@ Alternativ kann dieses Repository als App-Repository hinzugefügt werden. Entsch
 
 ## Was täglich passiert
 
-- Ab 20:00 Europe/Vienna: aktuelle HA-Zustände, Preisreihe bis Ende des Folgetags, fester Einspeisetarif aus HA Energy und Solcast-Prognose lesen.
+- Ab 20:00 Europe/Vienna: aktuelle HA-Zustände, Preisreihe bis Ende des Folgetags, gültiger SUNNY-Monatspreis und Aktualisierungsstatus aus HA und Solcast-Prognose lesen.
 - Vier Szenarien berechnen: Zoe ja/nein, zwei zusätzliche Waschladungen ja/nein.
 - Eingaben, Parameter, Versionsnummer, alle Viertelstunden und die Vergleichsrechnung ohne Zwangsladung dauerhaft speichern.
 - Erst nach erfolgreicher Archivierung den neuen Bericht als aktuell markieren.
@@ -94,3 +94,7 @@ Bei nachträglich erfassten Lasten ein bereits belastetes gelerntes Profil zuers
 Sungrow-Zielerreichung: [PV-Ladesperre und Fensterreserve](docs/sungrow-forced-charge.md).
 
 Für Live-Läufe sind die HA-Helfer input_number.awattar_market_multiplier und input_number.awattar_fixed_surcharge (ct/kWh brutto) erforderlich. Der Planer liest beide zu Laufbeginn und archiviert die verwendeten Werte in input.json und config.json. Historische Offline-Läufe verwenden ihre archivierten Tarifwerte.
+
+### SUNNY-Einspeisevergütung
+
+Live-Läufe lesen sensor.awattar_sunny_feed_in_price (EUR/kWh) und binary_sensor.awattar_sunny_update_problem. Ein gültiger Monatswert bleibt bei Abrufproblemen mit Warnung nutzbar. Fehlt für ein Intervall im Horizont ein bestätigter Monatspreis, wird die wirtschaftliche Berechnung abgebrochen und die Ursache im Laufstatus angezeigt. Das gilt auch beim Monatswechsel, solange HA nur den laufenden Monat liefert. Der Horizont endet exklusiv. input.json, config.json und plan.json archivieren Quelle, Wert, Monat, erfolgreichen Abruf und Monitorstatus. Historische Archive behalten ihre damalige Quelle und ihren Preis.

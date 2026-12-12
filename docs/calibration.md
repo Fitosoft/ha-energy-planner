@@ -15,7 +15,7 @@ Kalibrierung bedeutet, vorläufige Zahlen mit Messungen der eigenen Anlage abzug
 | PV-Prognose | Preisrisiko über Solcast P10/P50/P90; zentrale Referenz P50 | Forecast.Solar und Solcast P10/P50/P90 für denselben Folgetag archivieren und gegen Ist vergleichen. Erst mehrere Wochen mit unterschiedlichen Wetterlagen erlauben belastbare Aussagen über systematische Abweichungen. |
 | Batterieverschleiß | 0 EUR/kWh | Wirtschaftliche Annahme, nicht direkt aus Messungen kalibrierbar. Kleine Rechenvorteile können durch unberücksichtigte Alterung verschwinden. |
 
-Die Preisformel wurde anhand der HA-Templates bestätigt. Die Einspeisevergütung wird direkt aus HA Energy gelesen. Das sind keine zu schätzenden Wirkungsgrade.
+Die Preisformel wurde anhand der HA-Templates bestätigt. Die Einspeisevergütung wird direkt vom SUNNY-Monatssensor in HA gelesen. Das sind keine zu schätzenden Wirkungsgrade.
 
 Priorität: PV- und Hausverbrauchsprognose, danach Batterie-Energiebilanz/Verluste und Zusatzverbraucher. Vergleichbare Messgrenzen sind wichtiger als viele Nachkommastellen. Ein Vorteil von wenigen Cent ist bei diesen Unsicherheiten keine belastbare Ersparnis.
 

@@ -8,10 +8,16 @@ import { markdown, html } from './report.mjs';
 import { refreshProfiles } from './profiles.mjs';
 import { solarComparison } from './solar-comparison.mjs';
 import { scenarioId, suggestedScenario } from './decisions.mjs';
+import { validateSunnyHorizon } from './energy.mjs';
 import { recommendRisk } from './risk.mjs';
 
 export function plan(config, snapshot, demo = false) {
-  config = { ...config, exportEurPerKwh: snapshot.exportTariff?.eurPerKwh ?? config.exportEurPerKwh };
+  const exportTariff = Object.hasOwn(snapshot, 'exportTariff') ? snapshot.exportTariff
+    : { eurPerKwh: config.exportEurPerKwh, source: 'Beispielkonfiguration' };
+  if (exportTariff?.source === 'sensor.awattar_sunny_feed_in_price') {
+    validateSunnyHorizon(exportTariff, snapshot.start, snapshot.end, config.timeZone);
+  }
+  config = { ...config, exportEurPerKwh: number(exportTariff?.eurPerKwh, 'Einspeisevergütung') };
   const now = Date.parse(snapshot.generatedAt);
   fresh(snapshot.marketFetchedAt, now, 4, 'Preise');
   fresh(snapshot.solarFetchedAt, now, 24, 'PV-Prognose');
@@ -21,8 +27,8 @@ export function plan(config, snapshot, demo = false) {
   if(config.pvStrategy!==undefined&&!['p50','price_risk'].includes(config.pvStrategy))throw Error('Unbekannte PV-Strategie');
   const pvCases=config.pvStrategy==='price_risk'?[['P10','pv_estimate10'],['P50','pv_estimate'],['P90','pv_estimate90']].map(([name,field])=>({name,values:resample(solcast(snapshot.solar,field),snapshot.start,snapshot.end,name)})):null;
   const report = { demo, generatedAt: snapshot.generatedAt, start: snapshot.start, end: snapshot.end,
-    defaultZoe: snapshot.defaultZoe, initialSoc: snapshot.initialSoc, exportTariff: snapshot.exportTariff ?? { eurPerKwh: config.exportEurPerKwh, source: 'Beispielkonfiguration' },
-    warnings: [...(snapshot.warnings ?? []), ...(config.assumptions ?? [])], scenarios: [], pvComparison:solarComparison(config,snapshot) };
+    defaultZoe: snapshot.defaultZoe, initialSoc: snapshot.initialSoc, exportTariff,
+    warnings: [...(exportTariff.warning ? [exportTariff.warning] : []), ...(snapshot.warnings ?? []), ...(config.assumptions ?? [])], scenarios: [], pvComparison:solarComparison(config,snapshot) };
   for (const withZoe of [false, true]) for (const withLaundry of [false, true]) {
     const name = `${withZoe ? 'Mit' : 'Ohne'} Zoe · ${withLaundry ? 'zwei zusätzliche Waschladungen' : 'ohne zusätzliche Wäsche'}`;
     try {
@@ -64,7 +70,7 @@ async function main() {
   await writeFile(`${prefix}-input.json`, JSON.stringify(snapshot, null, 2));
   if (command === 'collect') { console.log(`Eingaben gespeichert: ${prefix}-input.json`); return; }
   const report = plan(config, snapshot, command === 'demo');
-  await writeFile(`${prefix}-config.json`, JSON.stringify({ ...config, exportEurPerKwh: report.exportTariff.eurPerKwh }, null, 2));
+  await writeFile(`${prefix}-config.json`, JSON.stringify({ ...config, ...(Object.hasOwn(snapshot, 'tariff') ? { tariff: snapshot.tariff } : {}), exportTariff: report.exportTariff, exportEurPerKwh: report.exportTariff.eurPerKwh }, null, 2));
   await writeFile(`${prefix}-plan.json`, JSON.stringify(report, null, 2));
   await writeFile(`${prefix}-bericht.md`, markdown(report, config));
   await writeFile(`${prefix}-bericht.html`, html(report, config));
