@@ -100,9 +100,13 @@ export function simulate(slots, battery, initialSoc, windows = [], exportPrice =
         reserveEnds.set(w, s.start + Math.ceil(slowHours * 3600000 / STEP) * STEP + STEP);
       }
       // A timing reserve cannot recover surplus already blocked by the inverter.
-      const blockedSurplus = stored < max - 1e-8 && pvSurplus * 4 >= .1;
+      // Also check the remainder of the quarter in which the target is reached.
+      // Surplus beyond the inverter power limit would be exported anyway.
+      const afterCharge = stored + forced * battery.chargeEfficiency;
+      const usableSurplus = Math.min(pvSurplus, battery.chargeKw / 4) - forced;
+      const blockedSurplus = afterCharge < max - 1e-8 && usableSurplus * 4 >= .1;
       const prolongedHold = s.pvKwh * 4 >= .1 && s.start >= reserveEnds.get(w);
-      if (stored >= target - 1e-8 && (blockedSurplus || prolongedHold)) pvHoldViolation = true;
+      if (blockedSurplus || (stored >= target - 1e-8 && prolongedHold)) pvHoldViolation = true;
       charge = forced;
       imported = Math.max(-net, 0) + Math.max(charge - pvSurplus, 0);
       exported = Math.max(pvSurplus - charge, 0);

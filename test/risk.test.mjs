@@ -62,7 +62,26 @@ test('low target preserves a higher existing SOC while grid supplies household c
 test('risk search considers single windows beyond the three seed schedules and explains holds',()=>{
  const {config,cases}=fixture(.05);
  const p=recommendRisk(cases,config,0);
- assert.equal(p.risk.singleCount,21); // Nine low targets block surplus in P90.
+ assert.equal(p.risk.singleCount,12); // Nine low targets per daylight schedule block surplus in P90.
  const d=demo();
  assert.match(html(plan(d.config,d.snapshot,true),d.config),/Netzbezug im Fenster/);
+});
+
+test('cheap night imports free daytime PV for sale, with equal final SOC',()=>{
+  const {config,cases}=fixture(.25);
+  config.battery.chargeEfficiency=.95;
+  config.battery.dischargeEfficiency=.95;
+  config.battery.chargeKw=5;
+  for(const {slots} of cases){
+    slots[0].price=.18;
+    slots[1].loadKwh=0;
+    slots[1].pvKwh=1.2;
+  }
+  const p=recommendRisk(cases,config,0);
+  assert.deepEqual(p.windows,[{start:0,end:STEP,targetSoc:100}]);
+  assert.ok(Math.abs(p.finalSoc-p.baseline.finalSoc)<1e-8);
+  assert.ok(Math.abs(p.exportKwh-p.baseline.exportKwh-1/.95)<1e-8);
+  assert.ok(Math.abs(p.savings-(.25-.18)/.95)<1e-8);
+  for(const {slots} of cases)slots[1].pvKwh=0;
+  assert.deepEqual(recommendRisk(cases,config,0).windows,[]);
 });
