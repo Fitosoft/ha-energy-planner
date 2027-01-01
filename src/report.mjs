@@ -4,10 +4,17 @@ export function windowEndSoc(plan,window) {
   const soc=plan.trace.find(s=>s.end===window.end)?.soc;
   return {soc:soc??null,reached:soc!==undefined&&soc+1e-7>=window.targetSoc};
 }
+function windowDetails(plan,w) {
+  const rows=plan.trace.filter(s=>s.start>=w.start && s.start<w.end);
+  const sum=key=>rows.reduce((total,s)=>total+s[key],0);
+  const charge=sum('chargeKwh');
+  const mode=charge<1e-8?'Nur Entladesperre':'Ladung '+f(charge,2)+' kWh';
+  return mode+' · Netzbezug im Fenster '+f(sum('importKwh'),2)+' kWh · Einspeisung '+f(sum('exportKwh'),2)+' kWh · Bezugspreis '+f(rows[0].price*100,3)+' ct/kWh bei Start';
+}
 function savingsText(plan) {return `${f(Math.abs(plan.savings))} € ${plan.savings>=0?'günstiger':'teurer'} als ohne Zwangsladung${plan.risk?' bei P50':''}`;}
 function riskHtml(plan) {
   if(!plan.risk)return '';
-  return `<div><h3>PV-Preisrisiko: derselbe Vorschlag bei unterschiedlicher Sonne</h3><table><thead><tr><th>PV-Fall</th><th>Stromsaldo</th><th>Mehrkosten zum besten geprüften Plan dieses Falls</th><th>End-SOC</th></tr></thead><tbody>${plan.risk.cases.map(c=>`<tr><td>${c.name}</td><td>${f(c.cost)} €</td><td>${f(c.extraCost)} €</td><td>${f(c.finalSoc,1)} %</td></tr>`).join('')}</tbody></table><p class="muted">Geprüft werden ${plan.risk.candidates.length} Kandidaten: PV-Vorschläge mit variierten Zielwerten, Weglassen einzelner Fenster und keine Zwangsladung. Gewählt wird die kleinste größte vermeidbare Kostenabweichung. Das kann bewusst höheren Netzbezug bei P50 zulassen, wenn zusätzliche Vorladung bei viel Sonne teurer wäre. Bezugspreise, Verluste und Einspeisetarif fließen ein. P10/P50/P90 werden nicht als gleich wahrscheinliche Ereignisse behandelt. Größte verbleibende Mehrkosten: ${f(plan.risk.maxExtraCostEur)} €. Keine Kostengarantie; Restenergie jenseits des Horizonts ist unbewertet.</p></div>`;
+  return `<div><h3>PV-Preisrisiko: derselbe Vorschlag bei unterschiedlicher Sonne</h3><table><thead><tr><th>PV-Fall</th><th>Stromsaldo</th><th>Mehrkosten zum besten geprüften Plan dieses Falls</th><th>End-SOC</th></tr></thead><tbody>${plan.risk.cases.map(c=>`<tr><td>${c.name}</td><td>${f(c.cost)} €</td><td>${f(c.extraCost)} €</td><td>${f(c.finalSoc,1)} %</td></tr>`).join('')}</tbody></table><p class="muted">Geprüft werden ${plan.risk.singleCount ?? 0} zulässige Einzelfenster sowie weitere Kandidaten: PV-Vorschläge mit variierten Zielwerten, Weglassen einzelner Fenster und keine Zwangsladung. Bei bis zu 0,5 Cent zusätzlichem Risiko wird die geringere Fensterzahl bevorzugt. Das kann bewusst höheren Netzbezug bei P50 zulassen, wenn zusätzliche Vorladung bei viel Sonne teurer wäre. Bezugspreise, Verluste und Einspeisetarif fließen ein. P10/P50/P90 werden nicht als gleich wahrscheinliche Ereignisse behandelt. Größte verbleibende Mehrkosten: ${f(plan.risk.maxExtraCostEur)} €. Keine Kostengarantie; Restenergie jenseits des Horizonts ist unbewertet.</p></div>`;
 }
 export function windowExplanation(plan) {
   if (!plan.windows.length) return '';
@@ -105,7 +112,7 @@ export function html(report, config) {
   const sections = report.scenarios.map((s,i)=>{
     if (!s.plan) return `<section id="scenario-${i}"><h2>${escape(s.name)}</h2><p>${escape(s.error)}</p></section>`;
     const p=s.plan,t=p.trace;
-    const windows = p.windows.length ? `<table><thead><tr><th>Beginn</th><th>Ende</th><th>Ziel-SOC</th><th>Modell-SOC am Ende (P50)</th></tr></thead><tbody>${p.windows.map(w=>`<tr><td>${label(w.start,config.timeZone)}</td><td>${label(w.end,config.timeZone)}</td><td><b>${w.targetSoc} %</b></td><td>${f(windowEndSoc(p,w).soc,1)} %${windowEndSoc(p,w).reached?'':'<br><small>Ziel nicht erreicht</small>'}</td></tr>`).join('')}</tbody></table>` : '<div class="positive">Keine Zwangsladung vorgeschlagen.</div>';
+    const windows = p.windows.length ? `<table><thead><tr><th>Beginn</th><th>Ende</th><th>Ziel-SOC</th><th>Modell-SOC am Ende (P50)</th></tr></thead><tbody>${p.windows.map(w=>`<tr><td>${label(w.start,config.timeZone)}</td><td>${label(w.end,config.timeZone)}</td><td><b>${w.targetSoc} %</b></td><td>${f(windowEndSoc(p,w).soc,1)} %${windowEndSoc(p,w).reached?'':'<br><small>Ziel nicht erreicht</small>'}</td></tr><tr><td colspan="4"><small>P50 · ${windowDetails(p,w)}</small></td></tr>`).join('')}</tbody></table>` : '<div class="positive">Keine Zwangsladung vorgeschlagen.</div>';
     return `<section id="scenario-${i}"><div class="sectionhead"><span class="eyebrow">VARIANTE ${i+1}</span><h2>${escape(s.name)}</h2></div>
       <div class="columns"><div><h3>Vorgeschlagene Batteriefenster</h3>${windows}<p class="notice">${escape(windowExplanation(p))}</p><p class="muted">Während des gesamten Fensters bleibt die Batterieentladung im Modell gesperrt – auch nach Erreichen des Ziel-SOC. Ein bereits höherer SOC wird nicht auf den Zielwert abgesenkt; nach Zielerreichung ist auch PV-Batterieladung bis Fensterende gesperrt. Die Spalte „Modell-SOC am Ende“ zeigt den erwarteten Füllstand unabhängig vom eingestellten Ziel.</p>
       <h3>Verbraucher im Tagesplan</h3><dl><dt>Zoe</dt><dd>${schedule(t,'zoeKwh',config.timeZone)}</dd><dt>Zusätzliche Wäsche</dt><dd>${schedule(t,'laundryKwh',config.timeZone)}</dd><dt>Legionellenprogramm</dt><dd>${schedule(t,'legionellaKwh',config.timeZone)}</dd></dl><p class="muted">Anzeige auf Viertelstunden gerundet; die Energierechnung berücksichtigt Zoe-Fenster minutengenau. Wäsche ist ein Vorschlag zur manuellen Durchführung. Das ganze Zoe-Timerfenster bleibt für Wäsche gesperrt, auch bei prognostiziert früherem Ladeende.</p></div>

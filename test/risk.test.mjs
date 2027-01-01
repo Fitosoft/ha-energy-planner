@@ -58,3 +58,11 @@ test('low target preserves a higher existing SOC while grid supplies household c
   assert.deepEqual(windowEndSoc(p,w),{soc:70,reached:true});
   assert.equal(p.chargedKwh,0);assert.equal(p.importKwh,1);assert.equal(p.dischargedKwh,0);
 });
+
+test('risk search considers single windows beyond the three seed schedules and explains holds',()=>{
+ const {config,cases}=fixture(.05);
+ const p=recommendRisk(cases,config,0);
+ assert.equal(p.risk.singleCount,21); // Nine low targets block surplus in P90.
+ const d=demo();
+ assert.match(html(plan(d.config,d.snapshot,true),d.config),/Netzbezug im Fenster/);
+});

@@ -94,8 +94,15 @@ export function simulate(slots, battery, initialSoc, windows = [], exportPrice =
       // PV serves load first; forced mode prevents battery discharge even after target.
       const target = Math.min(max, battery.capacityKwh * w.targetSoc / 100);
       const forced = Math.min(battery.chargeKw / 4, Math.max(0, target - stored) / battery.chargeEfficiency);
-      if(!reserveEnds.has(w)){const deficit=Math.max(0,target-stored);const slowHours=(deficit+battery.capacityKwh*.05)/(battery.chargeKw*.8*battery.chargeEfficiency);reserveEnds.set(w,s.start+Math.ceil(slowHours*3600000/STEP)*STEP+STEP);}
-      if(stored>=target-1e-8&&s.pvKwh*4>=.1&&s.start>=reserveEnds.get(w))pvHoldViolation=true;
+      if (!reserveEnds.has(w)) {
+        const deficit = Math.max(0, target - stored);
+        const slowHours = (deficit + battery.capacityKwh * .05) / (battery.chargeKw * .8 * battery.chargeEfficiency);
+        reserveEnds.set(w, s.start + Math.ceil(slowHours * 3600000 / STEP) * STEP + STEP);
+      }
+      // A timing reserve cannot recover surplus already blocked by the inverter.
+      const blockedSurplus = stored < max - 1e-8 && pvSurplus * 4 >= .1;
+      const prolongedHold = s.pvKwh * 4 >= .1 && s.start >= reserveEnds.get(w);
+      if (stored >= target - 1e-8 && (blockedSurplus || prolongedHold)) pvHoldViolation = true;
       charge = forced;
       imported = Math.max(-net, 0) + Math.max(charge - pvSurplus, 0);
       exported = Math.max(pvSurplus - charge, 0);
@@ -121,12 +128,15 @@ export function validWindows(slots, windows, battery) {
   for (let i = 0; i < sorted.length; i++) {
     const w = sorted[i], first = slots.find(s => s.start === w.start), last = slots.find(s => s.end === w.end);
     if (!first || !last || w.start >= w.end || first.date !== last.date || (i && sorted[i - 1].end > w.start)) return false;
+    const previous = sorted[i - 1];
+    if (previous?.end === w.start && previous.targetSoc === w.targetSoc &&
+        first.date === slots.find(s => s.start === previous.start).date) return false;
     if (slots.some(s => s.start >= w.start && s.start < w.end && s.ambiguousClock)) return false;
     if (!Number.isFinite(w.targetSoc) || w.targetSoc < battery.minSoc || w.targetSoc > battery.maxSoc) return false;
   }
   return true;
 }
-export function recommend(slots, config, initialSoc) {
+export function recommend(slots, config, initialSoc, visitSingle) {
   const b = config.battery;
   validateBattery(b); number(initialSoc, 'Hausbatterie-SOC', 0, 100);
   const baseline = simulate(slots, b, initialSoc, [], config.exportEurPerKwh, true);
@@ -141,10 +151,11 @@ export function recommend(slots, config, initialSoc) {
       for (const targetSoc of targets) {
         w.targetSoc = targetSoc;
         const candidate = simulate(slots, b, initialSoc, [...windows, w], config.exportEurPerKwh);
-        if (!candidate.pvHoldViolation && candidate.cost < candidateBest.cost - 0.005) { candidateBest = candidate; addition = { ...w }; }
+        if (!iteration && visitSingle && !candidate.pvHoldViolation) visitSingle(w, candidate);
+        if (!candidate.pvHoldViolation && candidate.cost < candidateBest.cost - 1e-9) { candidateBest = candidate; addition = { ...w }; }
       }
     }
-    if (!addition) break;
+    if (!addition || best.cost - candidateBest.cost < 0.005) break;
     windows.push(addition); best = candidateBest;
   }
   windows.sort((a, b) => a.start - b.start);

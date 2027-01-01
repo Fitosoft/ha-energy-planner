@@ -1,3 +1,11 @@
+## 0.5.6
+
+- Alle zulässigen Einzelfenster im 15-Minuten-Raster mit den konfigurierten Zielstufen über drei PV-Fälle vergleichen. Zwei Fenster bleiben eine heuristische Suche. Bei höchstens 0,5 Cent zusätzlicher maximaler Kostenabweichung hat der einfachere Plan Vorrang.
+- Direkt angrenzende identische Ziele am selben Tag ausschließen. Mittag ist keine Grenze. Unterschiedliche Zielstufen und die Trennung am Tageswechsel bleiben möglich.
+- Ab erreichtem Ziel bei freiem Speicher werden bereits innerhalb der Zeitreserve Fenster mit mindestens 100 W prognostiziertem PV-Überschuss ausgeschlossen. Der Viertelstundenwert bildet keine Live-Schaltverzögerung ab.
+- HTML zeigt Ladung, Netzbezug einschließlich Verbraucher, Einspeisung und Startpreis pro Fenster. Reine Entladesperren sind gekennzeichnet.
+- Die bisherige Mindestverbesserung von 0,5 Cent gilt bei der Vorplanung pro zusätzlichem Fenster erst nach dem Vergleich aller Startzeiten.
+
 ## 0.5.5
 
 Fehlt der gültige SUNNY-Preis, verwendet die App den letzten bestätigten Sensorwert aus dem laufenden Abruf oder dem letzten erfolgreichen Plan. Bericht, iPhone und Alexa kennzeichnen die Schätzung. Der ursprüngliche Monat und Abrufzeitpunkt bleiben erhalten. Ohne bestätigten Wert stoppt die Berechnung.

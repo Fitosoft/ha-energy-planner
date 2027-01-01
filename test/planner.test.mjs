@@ -191,3 +191,13 @@ test('live tariff helpers reproduce reference prices, including zero and negativ
       ? {state:'1.2'} : {state:value,attributes:{unit_of_measurement:'ct/kWh'}}),/awattar_fixed_surcharge/);
   }
 });
+
+test('avoid splitting identical targets at noon and holding through PV surplus',()=>{
+ const slots=Array.from({length:4},(_,i)=>slot(i*STEP,0,.2));
+ assert.equal(validWindows(slots,[{start:0,end:2*STEP,targetSoc:10},{start:2*STEP,end:4*STEP,targetSoc:10}],b),false);
+ assert.equal(simulate(slots,b,50,[{start:0,end:STEP,targetSoc:10}]).pvHoldViolation,true);
+});
+test('use the cheapest quarter even for sub-cent differences',()=>{
+ const slots=[slot(0,0,0,.101),slot(STEP,0,0,.1),slot(2*STEP,1,0,.5)];
+ assert.deepEqual(recommend(slots,demo().config,0).windows.map(w=>w.start),[STEP]);
+});
