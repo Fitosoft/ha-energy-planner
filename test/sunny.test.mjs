@@ -15,9 +15,27 @@ test('SUNNY warns and retains a confirmed current-month price after a fetch erro
  const t=await energy.readSunnyTariff(read('0.23781','2026-12','on'),start,end,'Europe/Vienna');
  assert.equal(t.eurPerKwh,.23781);assert.equal(t.problem.lastAttemptResult,'error');assert.match(t.warning,/SUNNY/);
 });
-test('SUNNY rejects unavailable, blank, nonnumeric or wrong-month prices',async()=>{
- for(const source of [read('unavailable'),read(' '),read('Infinity'),read('0.23781','2026-11'),read('0.23781','')])await assert.rejects(energy.readSunnyTariff(source,start,end,'Europe/Vienna'),/SUNNY/);
+test('SUNNY rejects unavailable, blank, nonnumeric or missing months without history',async()=>{
+ for(const source of [read('unavailable'),read(' '),read('Infinity'),read('unknown'),read('0.23781','')])await assert.rejects(energy.readSunnyTariff(source,start,end,'Europe/Vienna'),/SUNNY/);
 });
-test('SUNNY accepts midnight as exclusive end but never prices January with December tariff',async()=>{
- await assert.rejects(energy.readSunnyTariff(read(),start,end+900000,'Europe/Vienna'),/2027-01/);
+test('SUNNY accepts midnight as exclusive end and marks January estimates',async()=>{
+ const t=await energy.readSunnyTariff(read(),start,end+900000,'Europe/Vienna');
+ assert.match(t.warning,/2027-01/);
+});
+import { announcement } from '../src/service.mjs';
+test('Jahreswechsel und wiederholtes unknown behalten den letzten bestätigten Wert',async()=>{
+ for(const value of ['0','-0.01','0.23781']){
+  const old=await energy.readSunnyTariff(read(value),start,end,'Europe/Vienna');
+  const mixed=await energy.readSunnyTariff(read(value),start,end+900000,'Europe/Vienna',old);
+  assert.equal(mixed.estimated,true);
+  const t=await energy.readSunnyTariff(read('unknown','','on'),end,end+900000,'Europe/Vienna',mixed);
+  assert.equal(t.eurPerKwh,Number(value));
+  assert.equal(t.validMonth,'2026-12');
+  assert.equal(t.problem.state,'on');
+  assert.match(t.warning,/2027-01/);
+  assert.match(announcement({scenarios:[],exportTariff:t}),/geschätzt/);
+  energy.validateSunnyHorizon(t,end,end+900000,'Europe/Vienna');
+  const fresh=await energy.readSunnyTariff(read('0.12','2027-01'),end,end+900000,'Europe/Vienna',t);
+  assert.equal(fresh.warning,null);
+ }
 });

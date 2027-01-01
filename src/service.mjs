@@ -13,7 +13,7 @@ import { archiveRun, atomicJson, json, mergeStatistics, validateArchive } from '
 import { learnProfiles } from './learning.mjs';
 import { localParts, midnight, label } from './time.mjs';
 
-export const VERSION = '0.5.4';
+export const VERSION = '0.5.5';
 export const DEFAULT_NOTIFICATIONS = {
   mobile: 'mobile_app_toms_iphone',
   alexa: ['notify.echo_badezimmer_durchsagen','notify.thomas_echo_show_8_durchsagen','notify.echo_schlafzimmer_durchsagen',
@@ -48,7 +48,7 @@ export async function sendNotifications(notifications, message, url, send = haRe
 export function announcement(report) {
   const partial = report.scenarios.some(s => s.error);
   const selected = report.scenarios.find(s => s.withZoe === report.defaultZoe && !s.withLaundry)?.plan;
-  return `Die PV- und Ladeplanung für morgen ist ${partial ? 'mit Einschränkungen ' : ''}fertig. ${selected && !selected.windows.length ? 'In der vorgewählten Variante ist keine Zwangsladung vorgesehen. ' : ''}Bitte prüfe die vier Varianten und die Batteriefenster im Energieplaner in Home Assistant. Geräte wurden nicht umgestellt.`;
+  return `Die PV- und Ladeplanung für morgen ist ${partial ? 'mit Einschränkungen ' : ''}fertig. ${selected && !selected.windows.length ? 'In der vorgewählten Variante ist keine Zwangsladung vorgesehen. ' : ''}Bitte prüfe die vier Varianten und die Batteriefenster im Energieplaner in Home Assistant. Geräte wurden nicht umgestellt.${report.exportTariff?.estimated ? ' Die Einspeisevergütung wurde mit dem letzten bestätigten Wert geschätzt.' : ''}`;
 }
 const escape = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function safeError(error) {
@@ -101,7 +101,8 @@ export async function startService(directory = '/data', { port = 8099, host = '0
       state.lastAttempt=at;state.status='running';await persist();
       config = await settings();
       state.attemptDate = localParts(Date.now(),config.timeZone).date; state.lastAttempt = at; state.status = 'running'; await persist();
-      stage='inputs'; snapshot = await collect(config);
+      stage='inputs'; const previous = state.latest ? await json(join(directory,'runs',state.latest,'config.json'), {}) : {};
+      snapshot = await collect(config, Date.now(), previous.exportTariff);
       stage='planning'; const report = plan(config,snapshot);
       if (!report.scenarios.some(s=>s.plan)) throw Error('Keine der vier Varianten konnte berechnet werden.');
       stage='archive'; const id = await archiveRun(directory,snapshot,config,report,render,VERSION);

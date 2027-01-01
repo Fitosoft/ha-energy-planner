@@ -33,7 +33,7 @@ export async function readAwattarTariff(readState) {
   return { confirmed: true, marketMultiplier, fixedEurPerKwh: fixedSurcharge / 100 };
 }
 
-export async function collect(config, now = Date.now()) {
+export async function collect(config, now = Date.now(), previousSunny) {
   const start = Math.ceil(now / STEP) * STEP;
   const targetDate = nextDate(localParts(now, config.timeZone).date);
   const end = midnight(nextDate(targetDate), config.timeZone);
@@ -43,7 +43,7 @@ export async function collect(config, now = Date.now()) {
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) throw Error('Ungültige HA_URL');
   const state = id => getJson(apiUrl(base, `states/${encodeURIComponent(id)}`), haToken);
   const [tariff, exportTariff] = await Promise.all([
-    readAwattarTariff(state), readSunnyTariff(state, start, end, config.timeZone)
+    readAwattarTariff(state), readSunnyTariff(state, start, end, config.timeZone, previousSunny)
   ]);
   const ids = config.entities;
   const [soc, zoeSoc, plug, plugText, activity, market] = await Promise.all([

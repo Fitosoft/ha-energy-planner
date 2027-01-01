@@ -1,3 +1,7 @@
+## 0.5.5
+
+Fehlt der gültige SUNNY-Preis, verwendet die App den letzten bestätigten Sensorwert aus dem laufenden Abruf oder dem letzten erfolgreichen Plan. Bericht, iPhone und Alexa kennzeichnen die Schätzung. Der ursprüngliche Monat und Abrufzeitpunkt bleiben erhalten. Ohne bestätigten Wert stoppt die Berechnung.
+
 # 0.5.4
 
 - Monatliche SUNNY-Einspeisevergütung und Monitorstatus aus HA lesen und archivieren.
